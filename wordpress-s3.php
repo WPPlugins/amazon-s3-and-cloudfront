@@ -1,16 +1,13 @@
 <?php
 /*
-Plugin Name: WP Offload S3 Lite
-Plugin URI: http://wordpress.org/extend/plugins/amazon-s3-and-cloudfront/
+Plugin Name: Amazon S3 and CloudFront
+Plugin URI: https://github.com/bradt/wp-tantan-s3
 Description: Automatically copies media uploads to Amazon S3 for storage and delivery. Optionally configure Amazon CloudFront for even faster delivery.
-Author: Delicious Brains
-Version: 1.2
-Author URI: https://deliciousbrains.com/
-Network: True
-Text Domain: amazon-s3-and-cloudfront
-Domain Path: /languages/
+Author: Brad Touesnard
+Version: 0.5
+Author URI: http://bradt.ca
 
-// Copyright (c) 2013 Delicious Brains. All rights reserved.
+// Copyright (c) 2013 Brad Touesnard. All rights reserved.
 //
 // Released under the GPL license
 // http://www.opensource.org/licenses/gpl-license.php
@@ -21,59 +18,31 @@ Domain Path: /languages/
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // **********************************************************************
 //
-// Forked Amazon S3 for WordPress with CloudFront (http://wordpress.org/extend/plugins/tantan-s3-cloudfront/)
+// Forked Amazon S3 for WordPress with CloudFront (http://wordpress.org/extend/plugins/tantan-s3-cloudfront/) 
 // which is a fork of Amazon S3 for WordPress (http://wordpress.org/extend/plugins/tantan-s3/).
-// Then completely rewritten.
+
 */
+if (class_exists('TanTanWordPressS3Plugin')) return;
 
-$GLOBALS['aws_meta']['amazon-s3-and-cloudfront']['version'] = '1.2';
-
-$aws_plugin_version_required = '1.0.3';
-
-require_once dirname( __FILE__ ) . '/classes/wp-aws-compatibility-check.php';
-require_once dirname( __FILE__ ) . '/classes/as3cf-utils.php';
-
-add_action( 'activated_plugin', array( 'AS3CF_Utils', 'deactivate_other_instances' ) );
-
-global $as3cf_compat_check;
-$as3cf_compat_check = new WP_AWS_Compatibility_Check(
-	'WP Offload S3 Lite',
-	'amazon-s3-and-cloudfront',
-	__FILE__,
-	'Amazon Web Services',
-	'amazon-web-services',
-	$aws_plugin_version_required
-);
-
-function as3cf_init( $aws ) {
-	global $as3cf_compat_check;
-
-	if ( method_exists( 'WP_AWS_Compatibility_Check', 'is_plugin_active' ) && $as3cf_compat_check->is_plugin_active( 'amazon-s3-and-cloudfront-pro/amazon-s3-and-cloudfront-pro.php' ) ) {
-		// Don't load if pro plugin installed
-		return;
-	}
-
-	if ( ! $as3cf_compat_check->is_compatible() ) {
-		return;
-	}
-
-	global $as3cf;
-	$abspath = dirname( __FILE__ );
-	require_once $abspath . '/include/functions.php';
-	require_once $abspath . '/classes/as3cf-error.php';
-	require_once $abspath . '/classes/as3cf-filter.php';
-	require_once $abspath . '/classes/filters/as3cf-local-to-s3.php';
-	require_once $abspath . '/classes/filters/as3cf-s3-to-local.php';
-	require_once $abspath . '/classes/as3cf-notices.php';
-	require_once $abspath . '/classes/as3cf-stream-wrapper.php';
-	require_once $abspath . '/classes/as3cf-plugin-compatibility.php';
-	require_once $abspath . '/classes/amazon-s3-and-cloudfront.php';
-
-	// Autoloader
-	require_once $abspath . '/wp-offload-s3-autoloader.php';
-	new WP_Offload_S3_Autoloader( 'WP_Offload_S3', $abspath );
-
-	$as3cf = new Amazon_S3_And_CloudFront( __FILE__, $aws );
+// s3 lib requires php5
+if (strpos($_SERVER['REQUEST_URI'], '/wp-admin/') >= 0) { // just load in admin
+	$ver = get_bloginfo('version');
+    if (version_compare(phpversion(), '5.0', '>=') && version_compare($ver, '2.1', '>=')) {
+        require_once(dirname(__FILE__).'/wordpress-s3/class-plugin.php');
+        $TanTanWordPressS3Plugin = new TanTanWordPressS3Plugin();
+	} elseif (ereg('wordpress-mu-', $ver)) {
+        require_once(dirname(__FILE__).'/wordpress-s3/class-plugin.php');
+        $TanTanWordPressS3Plugin = new TanTanWordPressS3Plugin();
+    } else {
+        class TanTanWordPressS3Error {
+        function TanTanWordPressS3Error() {add_action('admin_menu', array(&$this, 'addhooks'));}
+        function addhooks() {add_options_page('Amazon S3', 'Amazon S3', 10, __FILE__, array(&$this, 'admin'));}
+        function admin(){include(dirname(__FILE__).'/wordpress-s3/admin-version-error.html');}
+        }
+        $error = new TanTanWordPressS3Error();
+    }
+} else {
+    require_once(dirname(__FILE__).'/wordpress-s3/class-plugin-public.php');
+    $TanTanWordPressS3Plugin = new TanTanWordPressS3PluginPublic();
 }
-
-add_action( 'aws_init', 'as3cf_init' );
+?>
