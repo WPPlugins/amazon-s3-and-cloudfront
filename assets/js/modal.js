@@ -1,8 +1,9 @@
-var as3cfModal = (function ( $ ) {
+var as3cfModal = (function( $ ) {
 
 	var modal = {
 		prefix: 'as3cf',
-		loading: false
+		loading: false,
+		dismissible: true
 	};
 
 	var modals = {};
@@ -19,13 +20,34 @@ var as3cfModal = (function ( $ ) {
 	}
 
 	/**
+	 * Check if modal exists in DOM or in Memory.
+	 *
+	 * @param {string} target
+	 *
+	 * @return {boolean}
+	 */
+	modal.exists = function( target ) {
+		var key = targetToKey( target );
+
+		if ( undefined !== modals[ key ] ) {
+			return true;
+		}
+
+		if ( $( target ).length ) {
+			return true;
+		}
+
+		return false;
+	};
+
+	/**
 	 * Open modal
 	 *
 	 * @param {string}   target
 	 * @param {function} callback
 	 * @param {string}   customClass
 	 */
-	modal.open = function ( target, callback, customClass ) {
+	modal.open = function( target, callback, customClass ) {
 		var key = targetToKey( target );
 
 		// Overlay
@@ -33,7 +55,12 @@ var as3cfModal = (function ( $ ) {
 		var $overlay = $( '#as3cf-overlay' );
 
 		// Modal container
-		$overlay.append( '<div id="as3cf-modal"><span class="close-as3cf-modal">×</span></div>' );
+		if ( modal.dismissible ) {
+			$overlay.append( '<div id="as3cf-modal"><span class="close-as3cf-modal">×</span></div>' );
+		} else {
+			$overlay.append( '<div id="as3cf-modal"></div>' );
+		}
+
 		var $modal = $( '#as3cf-modal' );
 
 		if ( undefined === modals[ key ] ) {
@@ -66,21 +93,21 @@ var as3cfModal = (function ( $ ) {
 	 *
 	 * @param {function} callback
 	 */
-	modal.close = function ( callback ) {
-		if ( modal.loading ) {
+	modal.close = function( callback ) {
+		if ( modal.loading || ! modal.dismissible ) {
 			return;
 		}
 
 		var target = $( '#as3cf-modal' ).data( 'as3cf-modal-target' );
 
-		$( '#as3cf-overlay' ).fadeOut( 150, function () {
-			if ( 'function' === typeof callback ) {
-				callback( target );
-			}
-
+		$( '#as3cf-overlay' ).fadeOut( 150, function() {
 			$( 'body' ).removeClass( 'as3cf-modal-open' );
 
 			$( this ).remove();
+
+			if ( 'function' === typeof callback ) {
+				callback( target );
+			}
 		} );
 
 		$( 'body' ).trigger( 'as3cf-modal-close', [ target ] );
@@ -89,21 +116,34 @@ var as3cfModal = (function ( $ ) {
 	/**
 	 * Set loading state
 	 *
-	 * @param {bool} state
+	 * @param {boolean} state
 	 */
-	modal.setLoadingState = function ( state ) {
+	modal.setLoadingState = function( state ) {
 		modal.loading = state;
 	};
 
-	// Setup click handlers
-	$( document ).ready( function () {
+	/**
+	 * Set dismissible state.
+	 *
+	 * @param {boolean} state
+	 */
+	modal.setDismissibleState = function( state ) {
+		modal.dismissible = state;
+	};
 
-		$( 'body' ).on( 'click', '[data-as3cf-modal]', function ( e ) {
+	// Setup click handlers
+	$( document ).ready( function() {
+
+		$( 'body' ).on( 'click', '[data-as3cf-modal]', function( e ) {
 			e.preventDefault();
 			modal.open( $( this ).data( 'as3cf-modal' ) + '.' + modal.prefix );
 		} );
 
-		$( 'body' ).on( 'click', '#as3cf-overlay, .close-as3cf-modal', function ( e ) {
+		$( 'body' ).on( 'click', '#as3cf-overlay, .close-as3cf-modal', function( e ) {
+			if ( 'A' === e.target.tagName ) {
+				return;
+			}
+
 			e.preventDefault();
 
 			// Don't allow children to bubble up click event
